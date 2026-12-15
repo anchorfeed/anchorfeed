@@ -2,6 +2,10 @@
 
 **Long-tail token safety radar on Solana**
 
+> **🔗 LIVE APP: https://anchorfeed.github.io/anchorfeed/**
+
+![AnchorFeed dashboard](docs/screenshot-dashboard.png)
+
 > An **autonomous on-chain agent** continuously scans long-tail Solana tokens, scores them 0–100 on safety (higher = safer), and anchors every verdict on-chain via Devnet memo transactions — a self-driving radar with verifiable provenance.
 
 ---
