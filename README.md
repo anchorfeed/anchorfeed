@@ -243,3 +243,15 @@ npm test
 MIT — see [LICENSE](LICENSE) for details.
 
 > No personal names, no corporate affiliations. Built for the hackathon.
+---
+
+## ☕ Support AnchorFeed
+
+AnchorFeed is free and open source (MIT). If it saved you from a rugged token, consider a tip — it keeps the radar running:
+
+| Chain | Address |
+|---|---|
+| Solana | `FXJ31gduS18pNG3aLQqsrsEwzWoAofpqeMFGsTst2nu6` |
+| Base / EVM | `0x49723bC57B27d8d525B3fFdC551FeEAA6E93E820` |
+
+*Wallets are self-custodied and hold only tips — never user funds.*
