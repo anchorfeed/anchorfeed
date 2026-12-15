@@ -63,7 +63,7 @@ const liq=t.liqUsd||0;
 if(liq>=1e5)s+=30,rs.push("Liquidity $"+fmt(liq)+" (strong)");else if(liq>=2e4)s+=22,rs.push("Liquidity $"+fmt(liq));else if(liq>=5e3)s+=14,rs.push("Thin liquidity $"+fmt(liq));else if(liq>=1e3)s+=7,rs.push("Low liquidity $"+fmt(liq));else rs.push("Illiquid $"+fmt(liq));
 const vr=t.vol24h/Math.max(liq,1);
 if(vr>=0.5)s+=20,rs.push("High turnover "+vr.toFixed(2)+"x");else if(vr>0.1)s+=12,rs.push("Moderate turnover");else if(vr>0)s+=5,rs.push("Low turnover");
-s+=t.mint==="revoked"?15:(t.mint==="unknown"?7:5);rs.push(t.mint==="revoked"?"Mint authority revoked":t.mint==="unknown"?"Mint authority unknown":"Mint authority ACTIVE (risk)");
+s+=t.authMint==="revoked"?15:(t.authMint==="unknown"?7:5);rs.push(t.authMint==="revoked"?"Mint authority revoked":t.authMint==="unknown"?"Mint authority unknown":"Mint authority ACTIVE (risk)");
 s+=t.frz==="revoked"?15:(t.frz==="unknown"?7:5);rs.push(t.frz==="revoked"?"Freeze authority revoked":t.frz==="unknown"?"Freeze authority unknown":"Freeze authority ACTIVE (can halt trading)");
 const age=t.ageDays;
 if(age==null)rs.push("Pair age unknown");else if(age>=30)s+=15,rs.push("Established pair ("+Math.round(age)+"d)");else if(age>=7)s+=10,rs.push("Seasoned pair ("+Math.round(age)+"d)");else if(age>=1)s+=5,rs.push("Young pair ("+Math.round(age)+"d)");else rs.push("Brand-new pair (<1d)");
@@ -75,7 +75,7 @@ for(const t of list.sort((a,b)=>b.sc-a.sc)){
 const[cls,lab]=badge(t.sc);
 const tr=document.createElement("tr");
 tr.title=(t.rs||[]).join("\n");
-tr.innerHTML='<td class="sym">'+t.sym+'</td><td class="mono">'+short(t.mint)+'</td><td>'+fmt(t.liqUsd)+'</td><td>'+fmt(t.vol24h)+'</td><td>'+(t.ageDays==null?"—":Math.round(t.ageDays)+"d")+'</td><td class="'+(t.mint==="revoked"?"rev":t.mint==="unknown"?"unk":"act")+'">'+(t.mint==="revoked"?"revoked":t.mint==="unknown"?"unknown":"ACTIVE")+'</td><td class="'+(t.frz==="revoked"?"rev":t.frz==="unknown"?"unk":"act")+'">'+(t.frz==="revoked"?"revoked":t.frz==="unknown"?"unknown":"ACTIVE")+'</td><td><span class="chip '+cls+'">'+lab+'</span> <span class="big">'+t.sc+'</span></td>';
+tr.innerHTML='<td class="sym">'+t.sym+'</td><td class="mono" title="'+t.mint+'">'+short(t.mint)+'</td><td>'+fmt(t.liqUsd)+'</td><td>'+fmt(t.vol24h)+'</td><td>'+(t.ageDays==null?"—":Math.round(t.ageDays)+"d")+'</td><td class="'+(t.authMint==="revoked"?"rev":t.authMint==="unknown"?"unk":"act")+'">'+(t.authMint==="revoked"?"revoked":t.authMint==="unknown"?"unknown":"ACTIVE")+'</td><td class="'+(t.frz==="revoked"?"rev":t.frz==="unknown"?"unk":"act")+'">'+(t.frz==="revoked"?"revoked":t.frz==="unknown"?"unknown":"ACTIVE")+'</td><td><span class="chip '+cls+'">'+lab+'</span> <span class="big">'+t.sc+'</span></td>';
 EL.rows.appendChild(tr);}}
 async function scan(){
 EL.prog.style.display="block";EL.status.textContent="Scanning…";EL.rows.innerHTML='<tr class="shim"><td colspan="8">..........</td></tr>';
@@ -92,7 +92,7 @@ const out=[];
 for(const a of mints){
 const p=best.get(a);if(!p)continue;
 const auth=await rpc(a);
-out.push({sym:(p.baseToken.symbol||a.slice(0,4)).toUpperCase(),mint:a,liqUsd:(p.liquidity&&p.liquidity.usd)||0,vol24h:(p.volume&&p.volume.h24)||0,ageDays:p.pairCreatedAt?(Date.now()-p.pairCreatedAt)/864e5:null,mint:auth.mintAuthority,frz:auth.freezeAuthority});
+out.push({sym:(p.baseToken.symbol||a.slice(0,4)).toUpperCase(),mint:a,liqUsd:(p.liquidity&&p.liquidity.usd)||0,vol24h:(p.volume&&p.volume.h24)||0,ageDays:p.pairCreatedAt?(Date.now()-p.pairCreatedAt)/864e5:null,authMint:auth.mintAuthority,frz:auth.freezeAuthority});
 }
 out.forEach(t=>{const r=score(t);t.sc=r.score;t.rs=r.reasons;});
 render(out);
