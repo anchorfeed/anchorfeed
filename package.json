@@ -1,0 +1,22 @@
+{
+  "name": "anchorfeed",
+  "version": "1.0.0",
+  "description": "AnchorFeed — long-tail token safety radar on Solana",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/**/*.test.js"
+  },
+  "keywords": ["solana", "token-safety", "defi", "risk-engine"],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.19.2",
+    "node-fetch": "^3.3.2",
+    "@solana/web3.js": "^1.95.3"
+  },
+  "devDependencies": {},
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

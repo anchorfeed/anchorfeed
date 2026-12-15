@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AnchorFeed — Long-Tail Token Safety Radar on Solana</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0a0f1a;
+      --bg-elevated: #111827;
+      --border: #1f2937;
+      --text: #f3f4f6;
+      --text-muted: #9ca3af;
+      --accent: #22d3ee;
+      --accent-dim: #0891b2;
+      --safe: #22c55e;
+      --low: #84cc16;
+      --medium: #eab308;
+      --high: #f97316;
+      --critical: #ef4444;
+      --font: 'JetBrains Mono', 'Fira Code', 'Monaco', monospace;
+    }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    .container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+    h1 { font-size: 1.5rem; font-weight: 700; color: var(--accent); letter-spacing: -0.02em; }
+    .subtitle { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
+    .status { display: flex; align-items: center; gap: 12px; font-size: 0.8rem; color: var(--text-muted); }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--critical); transition: background 0.3s; }
+    .status-dot.ok { background: var(--safe); }
+    .status-dot.loading { background: var(--accent); animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    .controls { display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
+    button {
+      font-family: var(--font);
+      font-size: 0.8rem;
+      padding: 10px 16px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    button:hover { border-color: var(--accent); background: var(--border); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+    button.primary:hover { background: var(--accent-dim); }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .stat-card { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+    .stat-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-value { font-size: 1.5rem; font-weight: 700; margin-top: 4px; }
+    .stat-value.safe { color: var(--safe); }
+    .stat-value.low { color: var(--low); }
+    .stat-value.medium { color: var(--medium); }
+    .stat-value.high { color: var(--high); }
+    .stat-value.critical { color: var(--critical); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.65rem; background: var(--bg-elevated); position: sticky; top: 0; z-index: 1; }
+    tr:hover { background: var(--bg-elevated); }
+    .token-cell { display: flex; flex-direction: column; gap: 2px; }
+    .token-symbol { font-weight: 600; font-size: 0.85rem; }
+    .token-name { font-size: 0.7rem; color: var(--text-muted); }
+    .token-address { font-size: 0.6rem; color: var(--text-muted); font-family: var(--font); }
+    .score-cell { font-weight: 700; font-size: 1.1rem; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+    .badge-safe { background: rgba(34, 197, 94, 0.15); color: var(--safe); border: 1px solid rgba(34, 197, 94, 0.3); }
+    .badge-low { background: rgba(132, 204, 22, 0.15); color: var(--low); border: 1px solid rgba(132, 204, 22, 0.3); }
+    .badge-medium { background: rgba(234, 179, 8, 0.15); color: var(--medium); border: 1px solid rgba(234, 179, 8, 0.3); }
+    .badge-high { background: rgba(249, 115, 22, 0.15); color: var(--high); border: 1px solid rgba(249, 115, 22, 0.3); }
+    .badge-critical { background: rgba(239, 68, 68, 0.15); color: var(--critical); border: 1px solid rgba(239, 68, 68, 0.3); }
+    .reasons { font-size: 0.65rem; color: var(--text-muted); max-width: 300px; }
+    .reason-item { margin: 2px 0; padding-left: 12px; border-left: 2px solid var(--border); }
+    .reason-item.positive { border-left-color: var(--safe); }
+    .reason-item.negative { border-left-color: var(--critical); }
+    .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+    .empty-state svg { width: 64px; height: 64px; margin-bottom: 16px; opacity: 0.5; }
+    .footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 0.7rem; color: var(--text-muted); text-align: center; }
+    .footer a { color: var(--accent); text-decoration: none; }
+    .footer a:hover { text-decoration: underline; }
+    @media (max-width: 768px) {
+      .container { padding: 16px; }
+      table { font-size: 0.7rem; }
+      th, td { padding: 8px 10px; }
+      .reasons { max-width: 200px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>AnchorFeed</h1>
+        <div class="subtitle">Long-tail token safety radar on Solana</div>
+      </div>
+      <div class="status">
+        <span id="statusText">Initializing...</span>
+        <span class="status-dot loading" id="statusDot"></span>
+      </div>
+    </header>
+
+    <div class="controls">
+      <button id="refreshBtn" class="primary">Refresh Scan</button>
+      <button id="onchainBtn">View On-Chain Log</button>
+    </div>
+
+    <div class="stats" id="stats">
+      <div class="stat-card"><div class="stat-label">Tokens Scanned</div><div class="stat-value" id="statTotal">-</div></div>
+      <div class="stat-card"><div class="stat-label">Safe (≥80)</div><div class="stat-value safe" id="statSafe">-</div></div>
+      <div class="stat-card"><div class="stat-label">Medium (40-79)</div><div class="stat-value medium" id="statMedium">-</div></div>
+      <div class="stat-card"><div class="stat-label">Critical (<20)</div><div class="stat-value critical" id="statCritical">-</div></div>
+      <div class="stat-card"><div class="stat-label">Last Update</div><div class="stat-value" id="statUpdated">-</div></div>
+    </div>
+
+    <div id="tableContainer">
+      <table id="tokensTable">
+        <thead>
+          <tr>
+            <th>Token</th>
+            <th>Address</th>
+            <th>Price</th>
+            <th>Liquidity</th>
+            <th>24h Vol</th>
+            <th>FDV</th>
+            <th>Score</th>
+            <th>Risk</th>
+            <th>Key Signals</th>
+          </tr>
+        </thead>
+        <tbody id="tokensBody"></tbody>
+      </table>
+      <div class="empty-state" id="emptyState" style="display: none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        <p>No tokens found. Click "Refresh Scan" to start.</p>
+      </div>
+    </div>
+
+    <div class="footer">
+      Data: Coingecko (trending + solana-ecosystem) + DexScreener + Solana RPC |
+      On-chain audit: Devnet memo transactions |
+      <a href="https://github.com/" target="_blank" rel="noopener">MIT Licensed</a>
+    </div>
+  </div>
+
+  <script type="module">
+    const API_BASE = '/api';
+    let currentTokens = [];
+
+    const els = {
+      statusText: document.getElementById('statusText'),
+      statusDot: document.getElementById('statusDot'),
+      refreshBtn: document.getElementById('refreshBtn'),
+      onchainBtn: document.getElementById('onchainBtn'),
+      tokensBody: document.getElementById('tokensBody'),
+      emptyState: document.getElementById('emptyState'),
+      tokensTable: document.getElementById('tokensTable'),
+      statTotal: document.getElementById('statTotal'),
+      statSafe: document.getElementById('statSafe'),
+      statMedium: document.getElementById('statMedium'),
+      statCritical: document.getElementById('statCritical'),
+      statUpdated: document.getElementById('statUpdated'),
+    };
+
+    function setStatus(text, state) {
+      els.statusText.textContent = text;
+      els.statusDot.className = 'status-dot ' + state;
+    }
+
+    function formatUSD(n) {
+      if (!n || n === 0) return '$0';
+      if (n >= 1e9) return '$' + (n / 1e9).toFixed(2) + 'B';
+      if (n >= 1e6) return '$' + (n / 1e6).toFixed(2) + 'M';
+      if (n >= 1e3) return '$' + (n / 1e3).toFixed(1) + 'K';
+      return '$' + n.toFixed(2);
+    }
+
+    function formatAddress(addr) {
+      if (!addr) return 'N/A';
+      return addr.slice(0, 6) + '...' + addr.slice(-4);
+    }
+
+    function getBadgeClass(badge) {
+      return 'badge badge-' + badge.toLowerCase().replace(' ', '-');
+    }
+
+    function renderReasons(reasons) {
+      if (!reasons || reasons.length === 0) return '<span style="color:var(--text-muted)">No signals</span>';
+      return reasons.map(r => {
+        const isPositive = r.includes('REVOKED') || r.includes('max safety') || r.includes('Well backed') || r.includes('Very well backed') || r.includes('Healthy') || r.includes('Very active') || r.includes('→ 15/') || r.includes('→ 20/') || r.includes('→ 25/') || r.includes('→ 10/') || r.includes('→ 8/') || r.includes('→ 7/') || r.includes('→ 6/');
+        const cls = isPositive ? 'positive' : 'negative';
+        return '<div class="reason-item ' + cls + '">' + r.replace(/→.*$/, '').trim() + '</div>';
+      }).join('');
+    }
+
+    function renderRow(token) {
+      const badgeClass = getBadgeClass(token.badge);
+      const scoreColor = token.score >= 80 ? 'var(--safe)' : token.score >= 60 ? 'var(--low)' : token.score >= 40 ? 'var(--medium)' : token.score >= 20 ? 'var(--high)' : 'var(--critical)';
+      return `
+        <tr>
+          <td>
+            <div class="token-cell">
+              <span class="token-symbol">${token.symbol}</span>
+              <span class="token-name">${token.name}</span>
+            </div>
+          </td>
+          <td><span class="token-address" title="${token.solanaAddress}">${formatAddress(token.solanaAddress)}</span></td>
+          <td>${formatUSD(token.priceUsd)}</td>
+          <td>${formatUSD(token.liquidityUsd)}</td>
+          <td>${formatUSD(token.volume24h)}</td>
+          <td>${formatUSD(token.fdv)}</td>
+          <td class="score-cell" style="color:${scoreColor}">${token.score}</td>
+          <td><span class="${badgeClass}">${token.badge}</span></td>
+          <td class="reasons">${renderReasons(token.reasons)}</td>
+        </tr>
+      `;
+    }
+
+    function updateStats(tokens) {
+      const total = tokens.length;
+      const safe = tokens.filter(t => t.score >= 80).length;
+      const medium = tokens.filter(t => t.score >= 40 && t.score < 80).length;
+      const critical = tokens.filter(t => t.score < 20).length;
+      els.statTotal.textContent = total;
+      els.statSafe.textContent = safe;
+      els.statMedium.textContent = medium;
+      els.statCritical.textContent = critical;
+      els.statUpdated.textContent = new Date().toLocaleTimeString();
+    }
+
+    function renderTable(tokens) {
+      currentTokens = tokens;
+      if (tokens.length === 0) {
+        els.tokensTable.style.display = 'none';
+        els.emptyState.style.display = 'block';
+        return;
+      }
+      els.emptyState.style.display = 'none';
+      els.tokensTable.style.display = 'table';
+      els.tokensBody.innerHTML = tokens.map(renderRow).join('');
+      updateStats(tokens);
+    }
+
+    async function fetchScored() {
+      setStatus('Scanning...', 'loading');
+      els.refreshBtn.disabled = true;
+      try {
+        const res = await fetch(API_BASE + '/scored');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        renderTable(data);
+        setStatus('Live', 'ok');
+      } catch (e) {
+        console.error('Fetch failed:', e);
+        setStatus('Error: ' + e.message, '');
+        els.emptyState.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><p>Failed to load data. Check console.</p>';
+        els.emptyState.style.display = 'block';
+        els.tokensTable.style.display = 'none';
+      } finally {
+        els.refreshBtn.disabled = false;
+      }
+    }
+
+    async function fetchOnchainLog() {
+      try {
+        const res = await fetch(API_BASE + '/onchain-log');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const logs = await res.json();
+        if (logs.length === 0) {
+          alert('No on-chain logs found yet. Run a scan first.');
+          return;
+        }
+        const lines = logs.map(l => `${new Date(l.timestamp).toLocaleString()} | ${l.signature.slice(0,12)}... | ${l.memo.slice(0,80)}...`).join('\n');
+        alert('Last ' + logs.length + ' on-chain memo transactions:\n\n' + lines);
+      } catch (e) {
+        console.error('Onchain log failed:', e);
+        alert('Failed to fetch on-chain log: ' + e.message);
+      }
+    }
+
+    els.refreshBtn.addEventListener('click', fetchScored);
+    els.onchainBtn.addEventListener('click', fetchOnchainLog);
+
+    // Initial load
+    fetchScored();
+
+    // Auto-refresh every 2 minutes
+    setInterval(fetchScored, 2 * 60 * 1000);
+  </script>
+</body>
+</html>
