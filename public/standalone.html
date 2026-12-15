@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AnchorFeed — long-tail token safety radar</title>
+<style>
+:root{--bg:#0d1117;--fg:#e6edf3;--mut:#8b949e;--acc:#58a6ff;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--card:#161b22;--bor:#30363d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,'Segoe UI',Roboto,sans-serif;padding:24px}
+.wrap{max-width:1080px;margin:0 auto}
+h1{font-size:22px;font-weight:700;letter-spacing:-.02em}
+h1 .sat{margin-right:6px}
+.sub{color:var(--mut);margin-bottom:16px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0}
+#status{color:var(--mut);font-size:13px}
+button.rf{background:var(--card);color:var(--acc);border:1px solid var(--bor);border-radius:6px;padding:6px 14px;cursor:pointer;font-size:13px}
+button.rf:hover{border-color:var(--acc)}
+.tblwrap{overflow-x:auto;border:1px solid var(--bor);border-radius:8px;background:var(--card)}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:820px}
+thead th{position:sticky;top:0;background:var(--card);text-align:left;color:var(--mut);padding:10px 12px;border-bottom:1px solid var(--bor);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+tbody td{padding:9px 12px;border-bottom:1px solid #21262d;white-space:nowrap}
+tbody tr:hover{background:#1c2128}
+.sym{font-weight:700;color:var(--acc)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--mut)}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.03em}
+.lo{background:#12331f;color:#4ade80}.md{background:#332812;color:#fbbf24}.hi{background:#3a1416;color:#f87171}
+.rev{color:var(--ok)}.act{color:var(--warn)}.unk{color:var(--mut)}
+.big{font-weight:700;font-size:14px}
+.foot{margin-top:18px;color:var(--mut);font-size:12px;text-align:center}
+.foot a{color:var(--acc);text-decoration:none}
+.shim td{color:transparent!important}
+.shim{animation:pulse 1.2s ease infinite}@keyframes pulse{50%{opacity:.45}}
+#prog{height:3px;background:var(--bor);border-radius:2px;overflow:hidden;margin-bottom:12px;display:none}
+#prog i{display:block;height:100%;width:40%;background:var(--acc);animation:slide 1s linear infinite}
+@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+</style></head><body><div class="wrap">
+<div id="prog"><i></i></div>
+<h1><span class="sat">🛰️</span>AnchorFeed</h1>
+<p class="sub">Autonomous on-chain risk scoring for Solana's long tail.</p>
+<div class="bar"><span id="status">Initializing…</span><button class="rf" onclick="scan()">↻ Refresh</button></div>
+<div class="tblwrap"><table><thead><tr>
+<th>Symbol</th><th>Mint</th><th>Liquidity</th><th>Vol 24h</th><th>Age</th><th>Mint&nbsp;auth</th><th>Freeze&nbsp;auth</th><th>Score</th>
+</tr></thead><tbody id="rows"></tbody></table></div>
+<p class="foot">Market data by <a href="https://dexscreener.com" target="_blank" rel="noopener">DexScreener</a> · Powered by the <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Coingecko API ecosystem</a> · Built on <a href="https://solana.com" target="_blank" rel="noopener">Solana</a></p>
+</div>
+<script>
+"use strict";
+const DS="https://api.dexscreener.com", EL={rows:document.getElementById("rows"),status:document.getElementById("status"),prog:document.getElementById("prog")};
+const fmt=n=>n==null?"—":n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(1)+"k":Math.round(n);
+const short=a=>a?a.slice(0,4)+"…"+a.slice(-4):"—";
+function withTimeout(p,ms){return Promise.race([p,new Promise((_,rj)=>setTimeout(()=>rj(new Error("timeout")),ms))]);}
+async function jget(u,ms){const r=await withTimeout(fetch(u,{headers:{Accept:"application/json"}}),ms);if(!r.ok)throw new Error("HTTP "+r.status);return r.json();}
+async function rpc(mint){const eps=["https://api.mainnet-beta.solana.com","https://rpc.ankr.com/solana"];
+for(const ep of eps){try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),6000);
+const r=await fetch(ep,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},
+body:JSON.stringify({jsonrpc:"2.0",id:1,method:"getAccountInfo",params:[mint,{encoding:"jsonParsed"}]})});
+clearTimeout(t);if(!r.ok)continue;const j=await r.json();
+const d=j&&j.result&&j.result.value&&j.result.value.data&&j.result.value.data.parsed;
+if(!d)return{mintAuthority:"unknown",freezeAuthority:"unknown"};
+const inf=d.info||{};return{mintAuthority:inf.mintAuthority===null?"revoked":(inf.mintAuthority||"unknown"),freezeAuthority:inf.freezeAuthority===null?"revoked":(inf.freezeAuthority||"unknown")};}catch(e){}}
+return{mintAuthority:"unknown",freezeAuthority:"unknown"};}
+function score(t){
+let s=0,rs=[];
+const liq=t.liqUsd||0;
+if(liq>=1e5)s+=30,rs.push("Liquidity $"+fmt(liq)+" (strong)");else if(liq>=2e4)s+=22,rs.push("Liquidity $"+fmt(liq));else if(liq>=5e3)s+=14,rs.push("Thin liquidity $"+fmt(liq));else if(liq>=1e3)s+=7,rs.push("Low liquidity $"+fmt(liq));else rs.push("Illiquid $"+fmt(liq));
+const vr=t.vol24h/Math.max(liq,1);
+if(vr>=0.5)s+=20,rs.push("High turnover "+vr.toFixed(2)+"x");else if(vr>0.1)s+=12,rs.push("Moderate turnover");else if(vr>0)s+=5,rs.push("Low turnover");
+s+=t.authMint==="revoked"?15:(t.authMint==="unknown"?7:5);rs.push(t.authMint==="revoked"?"Mint authority revoked":t.authMint==="unknown"?"Mint authority unknown":"Mint authority ACTIVE (risk)");
+s+=t.frz==="revoked"?15:(t.frz==="unknown"?7:5);rs.push(t.frz==="revoked"?"Freeze authority revoked":t.frz==="unknown"?"Freeze authority unknown":"Freeze authority ACTIVE (can halt trading)");
+const age=t.ageDays;
+if(age==null)rs.push("Pair age unknown");else if(age>=30)s+=15,rs.push("Established pair ("+Math.round(age)+"d)");else if(age>=7)s+=10,rs.push("Seasoned pair ("+Math.round(age)+"d)");else if(age>=1)s+=5,rs.push("Young pair ("+Math.round(age)+"d)");else rs.push("Brand-new pair (<1d)");
+return{score:Math.max(0,Math.min(100,s)),reasons:rs};}
+function badge(sc){return sc>=70?["lo","LOW"]:sc>=45?["md","MED"]:["hi","HIGH"];}
+function render(list){
+EL.rows.innerHTML="";
+for(const t of list.sort((a,b)=>b.sc-a.sc)){
+const[cls,lab]=badge(t.sc);
+const tr=document.createElement("tr");
+tr.title=(t.rs||[]).join("\n");
+tr.innerHTML='<td class="sym">'+t.sym+'</td><td class="mono" title="'+t.mint+'">'+short(t.mint)+'</td><td>'+fmt(t.liqUsd)+'</td><td>'+fmt(t.vol24h)+'</td><td>'+(t.ageDays==null?"—":Math.round(t.ageDays)+"d")+'</td><td class="'+(t.authMint==="revoked"?"rev":t.authMint==="unknown"?"unk":"act")+'">'+(t.authMint==="revoked"?"revoked":t.authMint==="unknown"?"unknown":"ACTIVE")+'</td><td class="'+(t.frz==="revoked"?"rev":t.frz==="unknown"?"unk":"act")+'">'+(t.frz==="revoked"?"revoked":t.frz==="unknown"?"unknown":"ACTIVE")+'</td><td><span class="chip '+cls+'">'+lab+'</span> <span class="big">'+t.sc+'</span></td>';
+EL.rows.appendChild(tr);}}
+async function scan(){
+EL.prog.style.display="block";EL.status.textContent="Scanning…";EL.rows.innerHTML='<tr class="shim"><td colspan="8">..........</td></tr>';
+try{
+const[prof,boost]=await Promise.allSettled([jget(DS+"/token-profiles/latest/v1",12000),jget(DS+"/token-boosts/top/v1",12000)]);
+const set=new Set();
+[[prof],[boost]].forEach(([r])=>{if(r.status==="fulfilled"&&Array.isArray(r.value))r.value.forEach(x=>{if(x.chainId==="solana"&&x.tokenAddress)set.add(x.tokenAddress);});});
+const mints=[...set].slice(0,30);
+if(!mints.length){EL.status.textContent="No Solana tokens discovered — API unreachable from this network.";return;}
+const batch=await jget(DS+"/latest/dex/tokens/"+mints.join(","),15000);
+const best=new Map();
+(batch.pairs||[]).forEach(p=>{if(p.chainId!=="solana"||!p.baseToken)return;const a=p.baseToken.address;const prev=best.get(a);if(!prev||(p.liquidity&&prev.liquidity&&p.liquidity.usd>prev.liquidity.usd)||!prev.liquidity)best.set(a,p);});
+const out=[];
+for(const a of mints){
+const p=best.get(a);if(!p)continue;
+const auth=await rpc(a);
+out.push({sym:(p.baseToken.symbol||a.slice(0,4)).toUpperCase(),mint:a,liqUsd:(p.liquidity&&p.liquidity.usd)||0,vol24h:(p.volume&&p.volume.h24)||0,ageDays:p.pairCreatedAt?(Date.now()-p.pairCreatedAt)/864e5:null,authMint:auth.mintAuthority,frz:auth.freezeAuthority});
+}
+out.forEach(t=>{const r=score(t);t.sc=r.score;t.rs=r.reasons;});
+render(out);
+EL.status.textContent=out.length+" tokens scanned · updated "+new Date().toISOString().substr(11,8)+" UTC";
+}catch(e){EL.status.textContent="Scan degraded: "+e.message+". Showing partial data if any.";}
+finally{EL.prog.style.display="none";}}
+scan();setInterval(scan,9e4);
+</script></body></html>
